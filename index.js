@@ -2,29 +2,29 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
+const sharp = require('sharp'); // Required for thumbnail creation
 
-const imgextn = '.png';           // Default file extension for screenshots
-const fullpage = false;           // Set to false to clip to content size
-const godelay = 5000;             // Delay in milliseconds
+const imgextn = '.jpg';          // File extension for JPEG
+const fullpage = false;          // Set to false to clip to content size
+const godelay = 5000;            // Delay in milliseconds
+const thumbnailSize = { width: 256, height: 256 }; // Thumbnail dimensions
 
-async function takeScreenshot(folderPath, file) {
+async function takeScreenshot(folderPath, file, createThumbnail) {
     console.log(`Processing file: ${file}`);
     const browser = await puppeteer.launch({headless: true});
     const page = await browser.newPage();
     const fileName = path.basename(file, '.html');
-    const filePath = 'file://' + path.join(folderPath, file).split(path.sep).join('/'); // Convert to file URL
+    const filePath = 'file://' + path.join(folderPath, file).split(path.sep).join('/');
 
     await page.goto(filePath, {waitUntil: 'networkidle0'});
     console.log(`Navigating to ${filePath}`);
     await page.waitForTimeout(godelay);
 
-    // Evaluate the size of the main content or body of the page
     const contentSize = await page.evaluate(() => {
         const body = document.querySelector('body');
-        const mainContent = document.querySelector('main') || body; // replace 'main' with a more specific selector if needed
         return {
-            width: mainContent.scrollWidth,
-            height: mainContent.scrollHeight
+            width: body.scrollWidth,
+            height: body.scrollHeight
         };
     });
 
@@ -34,20 +34,32 @@ async function takeScreenshot(folderPath, file) {
     const screenshotPath = path.join(folderPath, 'screenshots', fileName + imgextn);
     console.log(`Taking screenshot: ${screenshotPath}`);
 
-    // Take screenshot with the size of the content
-    await page.screenshot({path: screenshotPath, clip: {
-        x: 0,
-        y: 0,
-        width: contentSize.width,
-        height: contentSize.height
-    }});
+    await page.screenshot({
+        path: screenshotPath,
+        type: 'jpeg', // Set screenshot type to jpeg
+        quality: 80, // Optional: Adjust JPEG quality
+        clip: {
+            x: 0,
+            y: 0,
+            width: contentSize.width,
+            height: contentSize.height
+        }
+    });
     console.log(`Saved screenshot: ${screenshotPath}`);
+
+    if (createThumbnail) {
+        const thumbnailPath = path.join(folderPath, 'screenshots', fileName + '_thumbnail' + imgextn);
+        console.log(`Creating thumbnail: ${thumbnailPath}`);
+        await sharp(screenshotPath)
+            .resize(thumbnailSize.width, thumbnailSize.height)
+            .jpeg({ quality: 80 }) // Convert to JPEG with specific quality
+            .toFile(thumbnailPath);
+    }
 
     await browser.close();
 }
 
-
-async function processFolder(folderPath) {
+async function processFolder(folderPath, createThumbnail) {
     console.log(`Processing folder: ${folderPath}`);
     const screenshotFolderPath = path.join(folderPath, 'screenshots');
 
@@ -60,7 +72,7 @@ async function processFolder(folderPath) {
     console.log(`Found ${files.length} files in the folder`);
     for (const file of files) {
         if (file.endsWith('.html')) {
-            await takeScreenshot(folderPath, file);
+            await takeScreenshot(folderPath, file, createThumbnail);
         }
     }
     console.log('Completed processing all files.');
@@ -73,8 +85,12 @@ function main() {
     }
 
     const folderPath = process.argv[2];
+    const createThumbnail = process.argv.length > 3; // Thumbnails are created if any second argument is provided
     console.log(`Starting screenshot process for folder: ${folderPath}`);
-    processFolder(folderPath);
+    if (createThumbnail) {
+        console.log('Thumbnails will also be generated.');
+    }
+    processFolder(folderPath, createThumbnail);
 }
 
 main();
