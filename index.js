@@ -18,11 +18,13 @@ async function takeScreenshot(folderPath, file) {
     console.log(`Navigating to ${filePath}`);
     await page.waitForTimeout(godelay);
 
-    // Evaluate the size of the page content
+    // Evaluate the size of the main content or body of the page
     const contentSize = await page.evaluate(() => {
+        const body = document.querySelector('body');
+        const mainContent = document.querySelector('main') || body; // replace 'main' with a more specific selector if needed
         return {
-            width: document.documentElement.scrollWidth,
-            height: document.documentElement.scrollHeight
+            width: mainContent.scrollWidth,
+            height: mainContent.scrollHeight
         };
     });
 
@@ -43,6 +45,7 @@ async function takeScreenshot(folderPath, file) {
 
     await browser.close();
 }
+
 
 async function processFolder(folderPath) {
     console.log(`Processing folder: ${folderPath}`);
