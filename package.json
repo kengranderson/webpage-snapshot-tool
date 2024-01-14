@@ -27,6 +27,7 @@
   "homepage": "https://github.com/jxmot/webpage-snapshot-tool#readme",
   "dependencies": {
     "puppeteer": "^13.5.1",
+    "sharp": "^0.33.2",
     "simple-text-log": "0.0.1"
   }
 }
