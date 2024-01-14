@@ -4,10 +4,8 @@ const fs = require('fs');
 const path = require('path');
 
 const imgextn = '.png';           // Default file extension for screenshots
-const fullpage = true;            // Capture full page
+const fullpage = false;           // Set to false to clip to content size
 const godelay = 5000;             // Delay in milliseconds
-const viewportWidth = 1280;       // Fixed viewport width
-const viewportHeight = 800;       // Fixed viewport height
 
 async function takeScreenshot(folderPath, file) {
     console.log(`Processing file: ${file}`);
@@ -16,16 +14,31 @@ async function takeScreenshot(folderPath, file) {
     const fileName = path.basename(file, '.html');
     const filePath = 'file://' + path.join(folderPath, file).split(path.sep).join('/'); // Convert to file URL
 
-    console.log(`Setting viewport to ${viewportWidth}x${viewportHeight}`);
-    await page.setViewport({ width: viewportWidth, height: viewportHeight });
-    console.log(`Navigating to ${filePath}`);
     await page.goto(filePath, {waitUntil: 'networkidle0'});
-    console.log(`Waiting for ${godelay} milliseconds`);
+    console.log(`Navigating to ${filePath}`);
     await page.waitForTimeout(godelay);
+
+    // Evaluate the size of the page content
+    const contentSize = await page.evaluate(() => {
+        return {
+            width: document.documentElement.scrollWidth,
+            height: document.documentElement.scrollHeight
+        };
+    });
+
+    console.log(`Content size: ${contentSize.width}x${contentSize.height}`);
+    await page.setViewport({ width: contentSize.width, height: contentSize.height });
 
     const screenshotPath = path.join(folderPath, 'screenshots', fileName + imgextn);
     console.log(`Taking screenshot: ${screenshotPath}`);
-    await page.screenshot({path: screenshotPath, fullPage: fullpage});
+
+    // Take screenshot with the size of the content
+    await page.screenshot({path: screenshotPath, clip: {
+        x: 0,
+        y: 0,
+        width: contentSize.width,
+        height: contentSize.height
+    }});
     console.log(`Saved screenshot: ${screenshotPath}`);
 
     await browser.close();
